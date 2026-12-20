@@ -3,6 +3,10 @@
 
 - Remove support for Python 3.7 and 3.8.
 
+- Fix ``onlyliftedfrom`` returning ``None`` instead of the decorated class
+  when the class has no venusian callbacks of its own (or only inherited
+  ones). See https://github.com/Pylons/venusian/issues/103
+
 3.1.1 (2024-12-01)
 ------------------
 
