@@ -957,6 +957,53 @@ class Test_onlyliftedfrom(unittest.TestCase):
         inst = self._makeOne()
         self.assertRaises(RuntimeError, inst, None)
 
+    def test_no_callbacks_returns_class(self):
+        inst = self._makeOne()
+
+        class Dummy(object):
+            pass
+
+        self.assertIs(inst(Dummy), Dummy)
+        self.assertFalse(hasattr(Dummy, "__venusian_liftonly_callbacks__"))
+
+    def test_inherited_callbacks_returns_class(self):
+        from venusian import attach
+
+        def deco(wrapped):
+            attach(wrapped, lambda scanner, name, ob: None)
+            return wrapped
+
+        class Super(object):
+            @deco
+            def boo(self):
+                pass
+
+        class Sub(Super):
+            pass
+
+        inst = self._makeOne()
+        self.assertIs(inst(Sub), Sub)
+        # the superclass categories are left where they were
+        self.assertIn("__venusian_callbacks__", Super.__dict__)
+        self.assertNotIn("__venusian_liftonly_callbacks__", Sub.__dict__)
+
+    def test_own_callbacks_moved_and_class_returned(self):
+        from venusian import attach
+
+        def deco(wrapped):
+            attach(wrapped, lambda scanner, name, ob: None)
+            return wrapped
+
+        class Super(object):
+            @deco
+            def boo(self):
+                pass
+
+        inst = self._makeOne()
+        self.assertIs(inst(Super), Super)
+        self.assertNotIn("__venusian_callbacks__", Super.__dict__)
+        self.assertIn("__venusian_liftonly_callbacks__", Super.__dict__)
+
 
 def md(name):  # pragma: no cover
     if name in sys.modules:

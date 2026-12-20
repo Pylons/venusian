@@ -564,8 +564,9 @@ class onlyliftedfrom(object):
         key = (module_name, class_name, wrapped)
         if cats is None or not cats.attached_to(*key):
             # we either have no categories or our categories are defined
-            # in a superclass
-            return
+            # in a superclass; there is nothing of our own to move, so
+            # leave the class as it is
+            return wrapped
         delattr(wrapped, ATTACH_ATTR)
         setattr(wrapped, LIFTONLY_ATTR, cats)
         return wrapped
