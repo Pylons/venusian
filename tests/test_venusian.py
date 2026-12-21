@@ -72,6 +72,45 @@ class TestScanner(unittest.TestCase):
         self.assertEqual(test.registrations[5]["ob"], inst2)
         self.assertEqual(test.registrations[5]["instance"], True)
 
+    def test_scan_namespace_subpackage(self):
+        from tests.fixtures import withnamespace
+
+        test = _Test()
+        scanner = self._makeOne(test=test)
+        scanner.scan(withnamespace)
+        self.assertEqual(len(test.registrations), 3)
+        test.registrations.sort(key=lambda x: x["ob"].__module__)
+        self.assertEqual(
+            [x["ob"].__module__ for x in test.registrations],
+            [
+                "tests.fixtures.withnamespace",
+                "tests.fixtures.withnamespace.nschild.module",
+                "tests.fixtures.withnamespace.nschild.nested.module2",
+            ],
+        )
+        # a directory without Python modules is not a namespace package
+        self.assertNotIn("tests.fixtures.withnamespace.notapackage", sys.modules)
+
+    def test_scan_namespace_package_directly(self):
+        from tests.fixtures.withnamespace import nschild
+
+        test = _Test()
+        scanner = self._makeOne(test=test)
+        scanner.scan(nschild)
+        self.assertEqual(len(test.registrations), 2)
+
+    def test_ignore_namespace_subpackage(self):
+        from tests.fixtures import withnamespace
+
+        test = _Test()
+        scanner = self._makeOne(test=test)
+        scanner.scan(withnamespace, ignore=["tests.fixtures.withnamespace.nschild"])
+        self.assertEqual(len(test.registrations), 1)
+        self.assertEqual(
+            test.registrations[0]["ob"].__module__,
+            "tests.fixtures.withnamespace",
+        )
+
     def test_module_in_zip(self):
         with zip_file_in_sys_path():
             import moduleinzip

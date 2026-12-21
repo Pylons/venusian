@@ -1,4 +1,6 @@
+import os
 import sys
+from importlib.machinery import FileFinder
 from inspect import getmembers, getmro, isclass
 from pkgutil import iter_modules
 
@@ -384,8 +386,51 @@ def walk_packages(path=None, prefix="", onerror=None, ignore=None):
             return True
         m[p] = True
 
-    # iter_modules is nonrecursive
-    for importer, name, ispkg in iter_modules(path, prefix):
+    def contains_python_module(directory):
+        for root, dirs, files in os.walk(directory):
+            dirs[:] = [
+                d for d in dirs if d != "__pycache__" and not d.startswith(".")
+            ]
+            if any(filename.endswith(".py") for filename in files):
+                return True
+        return False
+
+    # iter_modules is nonrecursive and does not report namespace
+    # packages (PEP 420 packages without an __init__.py), so supplement
+    # its results with namespace package directories found on the
+    # filesystem.  Non-filesystem path entries (for example zip files)
+    # are left to iter_modules alone, and a directory is only treated
+    # as a namespace package if it contains Python modules, so data
+    # directories inside a package are not imported.
+    modules = list(iter_modules(path, prefix))
+    found = {name for importer, name, ispkg in modules}
+    search_path = sys.path if path is None else path
+    for entry in search_path:
+        if not isinstance(entry, str):
+            continue
+        entry = entry or os.getcwd()
+        if not os.path.isdir(entry):
+            continue
+        try:
+            children = sorted(os.listdir(entry))
+        except OSError:  # pragma: no cover
+            continue
+        for child in children:
+            name = prefix + child
+            if name in found or child == "__pycache__" or not child.isidentifier():
+                continue
+            child_path = os.path.join(entry, child)
+            if not os.path.isdir(child_path):
+                continue
+            if os.path.exists(os.path.join(child_path, "__init__.py")):
+                # a regular package; iter_modules already reported it
+                continue
+            if not contains_python_module(child_path):
+                continue
+            found.add(name)
+            modules.append((FileFinder(entry), name, True))
+
+    for importer, name, ispkg in modules:
         if ignore is not None and ignore(name):
             # if name is a package, ignoring here will cause
             # all subpackages and submodules to be ignored too
