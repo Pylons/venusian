@@ -3,6 +3,11 @@
 
 - Remove support for Python 3.7 and 3.8.
 
+- Scan namespace packages (PEP 420, directories without
+  ``__init__.py``) found on the filesystem, including namespace
+  subpackages of regular packages. See
+  https://github.com/Pylons/venusian/issues/68
+
 3.1.1 (2024-12-01)
 ------------------
 
